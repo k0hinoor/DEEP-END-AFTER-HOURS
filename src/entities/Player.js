@@ -11,7 +11,7 @@ export function createWorkerAnimations(scene){
  }
 }
 export class Player extends Phaser.Physics.Arcade.Sprite {
- constructor(scene,x,y){super(scene,x,y,'worker-sheet',1);scene.add.existing(this);scene.physics.add.existing(this);this.setOrigin(.5,1);this.setScale(.58);this.setDepth(12);this.setSize(36,22);this.setOffset(30,122);this.body.setCollideWorldBounds(true);this.body.setMaxVelocity(360,360);this.body.setDrag(0,0);this.body.setPushable(false);this.baseSpeed=158;this.facing='down';this.hidden=false;this.flash=true;this.battery=100;this.decoys=2;this.hits=0;this.body.debugShowBody=false;this.setFrame(DIR_ROWS.down*6+1);}
+ constructor(scene,x,y){super(scene,x,y,'worker-sheet',1);scene.add.existing(this);scene.physics.add.existing(this);this.setOrigin(.5,1);this.setScale(.58);this.setDepth(12);this.setSize(52,40);this.setOffset(22,104);this.body.setCollideWorldBounds(true);this.body.setMaxVelocity(360,360);this.body.setDrag(0,0);this.body.pushable=false;this.baseSpeed=158;this.facing='down';this.hidden=false;this.flash=true;this.battery=100;this.decoys=2;this.hits=0;this.body.debugShowBody=false;this.setFrame(DIR_ROWS.down*6+1);}
  updateMovement(input,waterState,dt){
   if(this.hidden){this.body.setVelocity(0,0);return {moving:false,running:false,dx:0,dy:0}}
   let dx=input.x||0,dy=input.y||0;const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length}
