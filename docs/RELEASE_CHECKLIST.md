@@ -21,4 +21,5 @@
 
 - [x] Push source and production package to the current Arena branch.
 - [x] Verify the GitHub Actions CI build.
-- [ ] Create a GitHub Release with `crazygames-upload.zip` attached.
+- [x] Create GitHub prerelease `v1.0.0-preview`; the tagged repository ZIP is linked in its notes.
+- [ ] Attach `crazygames-upload.zip` as a binary GitHub Release asset. Upload attempts returned EOF from the sandbox's restricted `uploads.github.com` connection; retry from an environment with that host available.

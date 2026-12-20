@@ -9,6 +9,7 @@ Date: 20 December 2026.
 - `npm run build`: Vite production bundle completed successfully.
 - `node scripts/make-covers.mjs`: emitted PNG covers at exactly 1920×1080, 800×1200, and 800×800; image dimensions were checked with `identify`.
 - GitHub Actions run `50620734485`: passed `npm ci`, all eight tests, production package build, and artifact upload.
+- GitHub prerelease `v1.0.0-preview` was created. `gh release upload` could not complete because the sandbox's network returned EOF for GitHub's release-upload host (`uploads.github.com`); the release notes link to the ZIP committed at the tag instead. No attached release asset is claimed.
 - Vite dev server: started successfully on `0.0.0.0:5173`; host allowlisting was configured for the Arena preview proxy.
 
 ## Not completed / not claimed
