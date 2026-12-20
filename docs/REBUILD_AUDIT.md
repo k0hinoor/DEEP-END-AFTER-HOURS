@@ -16,11 +16,11 @@ Audit date: 20 December 2026. Starting point: `bcdfa7c` (merged physics/art pass
 
 The inherited pass removed direct player x/y stepping and added Arcade actors, static room/obstacle/door bodies, and F3. This turn retuned and verified the player footprint against the actual Phaser Arcade world; detailed repeatable coverage is in `tests/browser-physics.test.js` and collision findings are recorded below.
 
-1. **Resolved:** the older tests only covered a toy room union and mocked door flag. The browser test now launches Phaser in headless Chromium, sweeps each of the 52 wall bodies and 16 obstacle bodies, checks the real scaled player body, cardinal/diagonal and sprint velocity, all seven full-connector doors in open/closed states, route reachability across an open door, route blocking at a closed door, and the E-key interaction.
+1. **Resolved:** the older tests only covered a toy room union and mocked door flag. The latest browser suite launches Phaser in headless Chromium, sweeps 50 explicit room/connector wall bodies and 18 obstacles (including four locker-bank footprints), checks the player body and movement, tests all seven full room traversals in both directions open and closed, plus both near/far jamb lanes, route clearance, and real E interactions.
 2. **Resolved:** the player body is now `52×40` source pixels, with offset `(22,104)` at scale `0.58`; this yields a measured `30.16×23.20` world-unit footprint with its lower edge aligned to the worker's feet. Automated sweeps stop at the reception obstacle (`top=158`), west wall (`left=46`), and north wall (`top=56`).
 3. **Improved, with a remaining limitation:** creature route planning now resolves connector zones to their adjacent rooms and searches only links whose door is open and whose water state is traversable. Browser coverage verifies an open west connector gives a doorway waypoint and a closed one does not. The creature has Arcade colliders against every wall, obstacle, and door, but it does not yet compute intra-room paths around obstacles; an unreachable target can still cause it to press into an obstacle until its target changes.
-4. **Resolved for the actual map:** seven door barriers now span their connector widths (18×120, 105×18, 18×95, 205×18, 120×18, 130×18, 18×120). Real Arcade sweeps prove each blocks when closed and is passable when open; a real E-key press/release opens and disables the WEST CONCOURSE collider.
-5. **Resolved for the actual map:** actual game wall faces and obstacles, not drawn outlines, are exercised against Arcade velocity. Door-to-connector geometry and creature room connectivity are checked from the live scene. This is browser automation, not a full human playthrough.
+4. **Resolved for the actual map:** all seven door slabs span their connector aperture (WEST 18×120, LOCKER 125×18, FLUME 18×130, LOWER 205×18, DRAIN 120×18, SERVICE 130×18, PIPE 18×120). Real Arcade tests prove each blocks closed and the full route is passable open; actual E interaction toggles the live WEST CONCOURSE collider.
+5. **Resolved for the actual map:** room walls are generated from explicit room geometry with connector openings; passage side walls constrain detours around closed doors. Doorway widths, wall/obstacle intrusion and no-wall cores have map-data tests. This is browser automation, not a full human playthrough.
 6. **Still outstanding:** generated directional poses are inconsistent and existing sprite-sheet motion phases are positional shifts rather than coherent hand-drawn animation. Do not present them as satisfying the requested final art standard.
 7. **Still outstanding:** randomized components are not pinned to a first-minute tutorial, and pickups/valves do not yet have a sufficiently strong contextual highlight. Proceed with onboarding work after the environment/art review, while preserving current interactions.
 8. **Still outstanding:** flashlight remains a translucent triangle rather than an occluding/directional light system.
@@ -33,7 +33,13 @@ The inherited pass removed direct player x/y stepping and added Arcade actors, s
 - Creature route checks distinguished open vs closed west connector. Actual bodies collide with walls and obstacles; room-to-room path selection honors open doors and traversable water zones. Intra-room obstacle avoidance remains future work.
 - Screenshots: `docs/qa/arcade-physics-browser.png` (after collision test) and `docs/qa/packaged-gameplay.png` (extracted final ZIP running in headless Chromium).
 
-## Milestones / stop gates
+### Latest map-and-locker QA checkpoint (20 December 2026)
+
+`src/systems/worldLayout.js` now separates six room floors and seven explicit connector rectangles; `src/systems/collisionMap.js` emits physical room walls with cut connector mouths and matching connector-side walls. The locker-room and maintenance-tunnel extents were widened/aligned with their passage openings, the Flume connector widened, and the pipe-link obstacle moved out of the traversable core. The exact passage clearances and acceptance table are documented in `docs/qa/MAP_LOCKER_VALIDATION.md`.
+
+Real Chromium results: **14/14 open directions reached the destination; 14/14 closed directions stayed in the source room; 14/14 near/far jamb paths passed.** The full Reception → Locker Room → Maintenance Tunnels aisle route passed. The locker redesign uses nine per-door sprites in four separate static bank footprints, custom layered SVGs, Y-depth sorting, hinge animation, interior reveal, highlighting, creak/rattle effects, and existing hide/leave flow. Closed/open/opening/hiding/closing/gameplay/F3 captures are in `docs/qa/locker-*.png`.
+
+### Milestones / stop gates
 
 ### 1. Audit and plan — complete
 This document records architecture, inherited defects, preservation constraints, and gates.
