@@ -52,7 +52,7 @@ await sharp({create:{width:384,height:320,channels:4,background:{r:0,g:0,b:0,alp
 
 for(const [rel,threshold,size] of [['props/locker-bank.png',45,240],['props/pump-station.png',150,240],['props/security-door.png',150,160]]){
  const src=source(rel);const item=await cutout(src,threshold,32);
- await sharp(item.buffer).resize({width:size,height:size,fit:'inside'}).png({compressionLevel:9}).toFile(src.replace('.png','-cutout.png'));
+ await sharp(item.buffer).resize({width:size,height:size,fit:'inside'}).png({compressionLevel:9}).toFile(original(rel.replace('.png','-cutout.png')));
 }
 await sharp(source('environments/concrete-floor-tile.png')).resize(256,256).webp({quality:74,effort:6}).toFile(original('environments/concrete-floor.webp'));
 await sharp(source('environments/pool-water-tile.png')).resize(256,256).webp({quality:70,effort:6}).toFile(original('environments/pool-water.webp'));
