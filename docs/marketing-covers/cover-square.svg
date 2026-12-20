@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+<defs>
+ <linearGradient id="room" x2="0" y2="1"><stop stop-color="#172629"/><stop offset=".55" stop-color="#091619"/><stop offset="1" stop-color="#03090b"/></linearGradient>
+ <linearGradient id="pool" x2="0" y2="1"><stop stop-color="#1c6870"/><stop offset=".19" stop-color="#104954"/><stop offset=".52" stop-color="#0a303b"/><stop offset="1" stop-color="#06161e"/></linearGradient>
+ <linearGradient id="beam" x2="0" y2="1"><stop stop-color="#d8e1c3" stop-opacity=".75"/><stop offset="1" stop-color="#89d2c0" stop-opacity="0"/></linearGradient>
+ <linearGradient id="coat" x2="1" y2="1"><stop stop-color="#b4a06d"/><stop offset="1" stop-color="#586857"/></linearGradient>
+ <pattern id="tiles" width="72" height="72" patternUnits="userSpaceOnUse"><path d="M0 0H72V72" fill="none" stroke="#80928a" stroke-opacity=".18" stroke-width="2"/><path d="M7 8h52" stroke="#d2d4bc" stroke-opacity=".08" stroke-width="2"/></pattern>
+ <pattern id="ripples" width="160" height="66" patternUnits="userSpaceOnUse"><path d="M8 24q32-16 64 0t64 0M42 49q28-12 56 0" fill="none" stroke="#9bd9d0" stroke-opacity=".23" stroke-width="2"/><circle cx="116" cy="22" r="2" fill="#d3e9da" fill-opacity=".44"/></pattern>
+ <filter id="soft"><feGaussianBlur stdDeviation="15"/></filter>
+</defs>
+<rect width="800" height="800" fill="url(#room)"/>
+<!-- abandoned tiled walls and overhead sodium lamps -->
+<path d="M0 384V0H800V384L608 464H144Z" fill="#182326"/>
+<path d="M0 0H800V352H0Z" fill="url(#tiles)" opacity=".64"/>
+<path d="M24 48H336v12H24z" fill="#d9e5c8" opacity=".55"/>
+<path d="M24 48H336v12H24z" fill="#d9e5c8" opacity=".25" filter="url(#soft)"/>
+<path d="M560 64H752v10H560z" fill="#a8c9b0" opacity=".3"/>
+<!-- distant curled fiberglass flume mouths -->
+<g fill="#162c2f" stroke="#70837c" stroke-opacity=".65" stroke-width="5">
+ <circle cx="672" cy="240" r="84"/><circle cx="752" cy="240" r="84"/>
+</g><g fill="none" stroke="#b1c1ad" stroke-opacity=".3" stroke-width="3"><circle cx="672" cy="240" r="66"/><circle cx="752" cy="240" r="66"/></g>
+<!-- pool lip and dark, unusually deep water -->
+<path d="M0 384Q304 352 416 384T800 368V800H0Z" fill="url(#pool)"/>
+<path d="M0 384Q304 352 416 384T800 368" fill="none" stroke="#b9c4a2" stroke-opacity=".55" stroke-width="7"/>
+<path d="M0 432H800V800H0Z" fill="url(#ripples)" opacity=".65"/>
+<ellipse cx="590" cy="635" rx="136" ry="36" fill="#55a8a0" opacity=".22" filter="url(#soft)"/>
+<!-- distant creature: eel-like, finned silhouette beneath the surface -->
+<g transform="translate(590 635)" fill="#071412" stroke="#466c5e" stroke-opacity=".46" stroke-width="5">
+ <path d="M-155 5q-60-65-104-42 23 38 7 83 63 10 97-28Q-90 72-22 63t130-31q47-10 77-2 16 4 34 26-7-44 27-72-45 18-70 11Q80-41-10-35q-88 6-145 40Z"/>
+ <path d="M-80-5q-45-83-103-85 22 66 14 114m284-21q47-79 96-76-30 55-22 104"/>
+</g><g fill="#a4d8bd"><ellipse cx="616" cy="630" rx="7" ry="10"/><ellipse cx="645" cy="633" rx="6" ry="8"/></g>
+<!-- lone maintenance worker on wet tiles -->
+<g transform="translate(375 410)">
+ <ellipse cy="20" rx="20" ry="10" fill="#020809" opacity=".7"/>
+ <path d="M-24-5Q-25-42-12-47L-9-61H12L17-44Q31-30 24-4L18 19H-18Z" fill="url(#coat)" stroke="#253632" stroke-width="5"/>
+ <path d="M-12-56q1-25 20-23 20 1 17 22l-10 8H-7Z" fill="#b6a578" stroke="#36443a" stroke-width="4"/>
+ <path d="M-2-22h20l3 31H-5Z" fill="#2a4440"/><path d="M-18 12h13v22h-18zm29 0h13l6 22H10z" fill="#182625"/>
+ <path d="M8-37L120 -24" stroke="#dce4c6" stroke-width="4" stroke-linecap="round" opacity=".68"/>
+ <path d="M8-37L120 -24" stroke="#e6e3c4" stroke-width="22" stroke-linecap="round" opacity=".08"/>
+</g>
+<!-- subtle emergency signage -->
+<g transform="translate(640 128)" opacity=".86"><rect width="112" height="36" rx="3" fill="#172c27" stroke="#8ba58c" stroke-width="2"/><path d="M12 23h30m-10-10 10 10-10 10" fill="none" stroke="#a8caa9" stroke-width="4"/><text x="52" y="29" fill="#b9d1bd" font-family="monospace" font-size="14" letter-spacing="3">EXIT</text></g>
+<!-- identity typography -->
+<text x="54" y="155" fill="#ecede0" font-family="DejaVu Sans,Arial,sans-serif" font-size="100" font-weight="800" letter-spacing="2">DEEP END</text>
+<text x="59" y="246" fill="#8dd2c4" font-family="DejaVu Sans,Arial,sans-serif" font-size="48" font-weight="700" letter-spacing="7">AFTER HOURS</text>
+<path d="M54 310H254" stroke="#c4a777" stroke-width="3" opacity=".8"/>
+</svg>
