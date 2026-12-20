@@ -8,6 +8,7 @@ Date: 20 December 2026.
 - `npm test`: Node's test runner covers pipe, pressure, wiring, deterministic item-shuffle logic, zone water/movement rules, and the SDK adapter using a mocked SDK object.
 - `npm run build`: Vite production bundle completed successfully.
 - `node scripts/make-covers.mjs`: emitted PNG covers at exactly 1920×1080, 800×1200, and 800×800; image dimensions were checked with `identify`.
+- GitHub Actions run `50620734485`: passed `npm ci`, all eight tests, production package build, and artifact upload.
 - Vite dev server: started successfully on `0.0.0.0:5173`; host allowlisting was configured for the Arena preview proxy.
 
 ## Not completed / not claimed

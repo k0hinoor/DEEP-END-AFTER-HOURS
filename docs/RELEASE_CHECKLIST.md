@@ -19,6 +19,6 @@
 
 ## GitHub
 
-- [ ] Push the source and production package to the current Arena branch.
-- [ ] Verify the GitHub Actions CI build.
+- [x] Push source and production package to the current Arena branch.
+- [x] Verify the GitHub Actions CI build.
 - [ ] Create a GitHub Release with `crazygames-upload.zip` attached.
