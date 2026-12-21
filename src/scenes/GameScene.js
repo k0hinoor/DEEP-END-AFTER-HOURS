@@ -4,59 +4,31 @@ import { gameplay } from '../platform/crazygames.js';
 import { shuffled } from '../puzzles/logic.js';
 import { nextWaterState, creatureWaterFactor, canCreatureEnter } from '../systems/water.js';
 import { Player, createWorkerAnimations } from '../entities/Player.js';
-import { buildBoundarySegments, wallBodyRect, setDoorState } from '../systems/collisionMap.js';
+import { buildRoomWallSegments, wallBodyRect, setDoorState } from '../systems/collisionMap.js';
+import { WORLD, ROOMS, CONNECTORS, FLOOR_RECTS, ROOM_LINKS, OBSTACLES, LOCKER_BANKS, LOCKER_UNIT, lockerBankFootprint, lockerCellPosition } from '../systems/worldLayout.js';
 
-const WORLD={w:1840,h:1300};
-const floors=[
- {x:35,y:45,w:410,h:330,name:'RECEPTION'}, {x:35,y:410,w:410,h:310,name:'LOCKER ROOM'},
- {x:470,y:45,w:660,h:650,name:'WAVE POOL'}, {x:1180,y:45,w:600,h:410,name:'SLIDE CORRIDOR'},
- {x:465,y:760,w:585,h:470,name:'MAINTENANCE TUNNELS'}, {x:1065,y:760,w:715,h:470,name:'CENTRAL PUMP ROOM'},
- {x:400,y:205,w:100,h:120,name:'POOL CONNECTOR'}, {x:185,y:355,w:105,h:80,name:'LOCKER PASSAGE'},
- {x:1100,y:225,w:115,h:95,name:'FLUME WALK'}, {x:1350,y:430,w:130,h:355,name:'SERVICE HALL'},
- {x:300,y:690,w:205,h:120,name:'LOWER PASSAGE'}, {x:740,y:680,w:120,h:100,name:'DRAIN WALK'},
- {x:1010,y:890,w:100,h:120,name:'PIPE LINK'}
-];
 const zones=[
- {id:'reception',name:'Reception',x:35,y:45,w:410,h:330,state:'SHALLOW'},
- {id:'lockers',name:'Locker room',x:35,y:410,w:410,h:310,state:'SHALLOW'},
- {id:'pool',name:'Wave pool',x:470,y:45,w:660,h:650,state:'DEEP'},
- {id:'slides',name:'Slide corridor',x:1180,y:45,w:600,h:410,state:'SHALLOW'},
- {id:'tunnels',name:'Maintenance tunnels',x:465,y:760,w:585,h:470,state:'SHALLOW'},
- {id:'pump',name:'Pump room',x:1065,y:760,w:715,h:470,state:'DRY'},
- {id:'pool-link',name:'West concourse',x:400,y:205,w:100,h:120,state:'SHALLOW'},
- {id:'locker-link',name:'Locker passage',x:185,y:355,w:105,h:80,state:'DRY'},
- {id:'flume-link',name:'Flume walk',x:1100,y:225,w:115,h:95,state:'SHALLOW'},
- {id:'slide-link',name:'Service hall',x:1350,y:430,w:130,h:355,state:'SHALLOW'},
- {id:'lower-link',name:'Lower passage',x:300,y:690,w:205,h:120,state:'DRY'},
- {id:'drain-link',name:'Drain walk',x:740,y:680,w:120,h:100,state:'SHALLOW'},
- {id:'pipe-link',name:'Pipe link',x:1010,y:890,w:100,h:120,state:'SHALLOW'}
+ ...ROOMS.map(r=>({...r,name:({reception:'Reception',lockers:'Locker room',pool:'Wave pool',slides:'Slide corridor',tunnels:'Maintenance tunnels',pump:'Pump room'})[r.id],state:r.id==='pool'?'DEEP':r.id==='pump'?'DRY':'SHALLOW'})),
+ ...CONNECTORS.map(c=>({id:c.id,name:c.name,x:c.x,y:c.y,w:c.w,h:c.h,state:c.id==='locker-link'||c.id==='lower-link'?'DRY':'SHALLOW'}))
 ];
 const zonePriority=[...zones].sort((a,b)=>a.w*a.h-b.w*b.h);
-const ROOM_IDS=new Set(['reception','lockers','pool','slides','tunnels','pump']);
-const ROUTE_LINKS=[
- {a:'reception',b:'pool',door:'WEST CONCOURSE',connector:'pool-link'},
- {a:'reception',b:'lockers',door:'LOCKER PASSAGE',connector:'locker-link'},
- {a:'pool',b:'slides',door:'FLUME WALK',connector:'flume-link'},
- {a:'lockers',b:'tunnels',door:'LOWER PASSAGE',connector:'lower-link'},
- {a:'pool',b:'tunnels',door:'DRAIN WALK',connector:'drain-link'},
- {a:'slides',b:'pump',door:'SERVICE HALL',connector:'slide-link'},
- {a:'tunnels',b:'pump',door:'PIPE LINK',connector:'pipe-link'}
-];
+const ROOM_IDS=new Set(ROOMS.map(r=>r.id));
+const ROUTE_LINKS=ROOM_LINKS;
 const stations=[{x:660,y:905,label:'PUMP 01 · INTAKE',need:'Ceramic seal'},{x:1260,y:1000,label:'PUMP 02 · RETURN',need:'Impeller key'},{x:1515,y:220,label:'PUMP 03 · FLUME',need:'Copper coil'}];
 const componentNames=['Ceramic seal','Impeller key','Copper coil'];
-const hideSpots=[{x:90,y:550,label:'Locker alcove'},{x:1460,y:875,label:'Curtain bay'},{x:390,y:220,label:'Reception desk'}];
+const hideSpots=[{x:1460,y:875,label:'Curtain bay'},{x:390,y:220,label:'Reception desk'}];
 const valvePoints=[{x:505,y:585,id:'pool',label:'WEST POOL VALVE'},{x:1040,y:950,id:'tunnels',label:'TUNNEL DRAIN'},{x:1460,y:460,id:'slides',label:'FLUME BYPASS'}];
-const obstacles=[{x:100,y:120,w:170,h:38},{x:60,y:265,w:140,h:36},{x:85,y:475,w:30,h:180},{x:205,y:475,w:30,h:180},{x:500,y:100,w:210,h:35},{x:860,y:100,w:225,h:35},{x:520,y:620,w:240,h:35},{x:845,y:620,w:240,h:35},{x:1240,y:100,w:36,h:250},{x:1730,y:100,w:28,h:260},{x:1525,y:520,w:70,h:160},{x:510,y:820,w:42,h:210},{x:990,y:800,w:32,h:250},{x:1120,y:820,w:200,h:36},{x:1450,y:815,w:250,h:35},{x:1120,y:1190,w:520,h:24}];
+const obstacles=OBSTACLES;
 const rectHas=(r,x,y)=>x>=r.x&&y>=r.y&&x<=r.x+r.w&&y<=r.y+r.h;
 
 export default class GameScene extends Phaser.Scene {
  constructor(){super('game');this.mode='menu';this.staticG=null;this.waterG=null;this.entityG=null;this.effectG=null;this.lastHud='';this.noise={x:0,y:0,power:0};this.lastStep=0;this.lastCue=0;this.nightmare=false;}
- preload(){this.load.spritesheet('worker-sheet','/assets/characters/worker-sheet.png',{frameWidth:96,frameHeight:144});this.load.spritesheet('undertow-sheet','/assets/creatures/undertow-sheet.png',{frameWidth:128,frameHeight:80});this.load.image('concrete-floor','/assets/environments/concrete-floor.webp');this.load.image('pool-water','/assets/environments/pool-water.webp');this.load.image('locker-art','/assets/props/locker-bank-cutout.png');this.load.image('pump-art','/assets/props/pump-station-cutout.png');this.load.image('desk-art','/assets/props/reception-desk.svg');this.load.image('bench-art','/assets/props/bench.svg');this.load.image('valve-art','/assets/props/valve-wheel.svg');this.load.image('slide-art','/assets/props/slide-mouth.svg');}
+ preload(){this.load.spritesheet('worker-sheet','/assets/characters/worker-sheet.png',{frameWidth:96,frameHeight:144});this.load.spritesheet('undertow-sheet','/assets/creatures/undertow-sheet.png',{frameWidth:128,frameHeight:80});this.load.image('concrete-floor','/assets/environments/concrete-floor.webp');this.load.image('pool-water','/assets/environments/pool-water.webp');this.load.image('locker-carcass','/assets/props/locker-carcass.svg');this.load.image('locker-door','/assets/props/locker-door.svg');this.load.image('locker-interior','/assets/props/locker-interior.svg');this.load.image('locker-shadow','/assets/props/locker-shadow.svg');this.load.image('pump-art','/assets/props/pump-station-cutout.png');this.load.image('desk-art','/assets/props/reception-desk.svg');this.load.image('bench-art','/assets/props/bench.svg');this.load.image('valve-art','/assets/props/valve-wheel.svg');this.load.image('slide-art','/assets/props/slide-mouth.svg');}
  create(){
-  this.zones=zones;
+  this.zones=zones;this.connectors=CONNECTORS;
   createWorkerAnimations(this);if(!this.anims.exists('undertow-swim'))this.anims.create({key:'undertow-swim',frames:this.anims.generateFrameNumbers('undertow-sheet',{start:0,end:2}),frameRate:6,repeat:-1});this.physics.world.setBounds(0,0,WORLD.w,WORLD.h);if(!this.physics.world.debugGraphic)this.physics.world.createDebugGraphic();this.physics.world.drawDebug=false;this.physics.world.debugGraphic.setVisible(false);this.cameras.main.setBounds(0,0,WORLD.w,WORLD.h);this.cameras.main.setZoom(1);this.cameras.main.setBackgroundColor('#071115');
   this.staticG=this.add.graphics().setDepth(0);this.waterG=this.add.graphics().setDepth(1);this.decorG=this.add.graphics().setDepth(2);this.effectG=this.add.graphics().setDepth(5);this.entityG=this.add.graphics().setDepth(8);
-  this.paintMap();this.buildPhysicsMap();this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT,E,F,Q,ESC,F3');this.cameras.main.startFollow({x:230,y:205},true,.08,.08);
+  this.buildPhysicsMap();this.createLockerRoom();this.paintMap();this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT,E,F,Q,ESC,F3');this.cameras.main.startFollow({x:230,y:205},true,.08,.08);
   this.mobile={x:0,y:0,sprint:false,interact:false};this.pointerControls();this.resetRun(false);
   this.events.on('shutdown',()=>gameplay(false));
  }
@@ -69,8 +41,8 @@ export default class GameScene extends Phaser.Scene {
  paintMap(){
   this.mapArt?.forEach(o=>o.destroy());this.mapArt=[];const art=(key,x,y,w,h,depth=2)=>{const image=this.add.image(x,y,key).setDisplaySize(w,h).setDepth(depth);this.mapArt.push(image);return image};
   const g=this.staticG;g.fillStyle(0x071115,1);g.fillRect(0,0,WORLD.w,WORLD.h);
-  floors.forEach((r,i)=>{g.fillStyle(i%2?0x192326:0x1d292b,1);g.fillRect(r.x,r.y,r.w,r.h);const tile=this.add.tileSprite(r.x,r.y,r.w,r.h,'concrete-floor').setOrigin(0).setDepth(.5).setAlpha(.3);this.mapArt.push(tile);g.lineStyle(3,0x52605c,.85);g.strokeRect(r.x+1,r.y+1,r.w-2,r.h-2);g.lineStyle(1,0x354345,.34);for(let x=r.x+18;x<r.x+r.w;x+=52)g.lineBetween(x,r.y+5,x,r.y+r.h-5);for(let y=r.y+18;y<r.y+r.h;y+=52)g.lineBetween(r.x+5,y,r.x+r.w-5,y);g.fillStyle(0x91a5a0,.55);g.fillPoint(r.x+18,r.y+17,2);g.fillPoint(r.x+r.w-18,r.y+r.h-17,2);});
-  this.drawRoomSigns(g);this.drawProps(g);art('desk-art',205,178,300,92,2.7);art('locker-art',166,492,194,112,2.7);art('locker-art',166,660,194,90,2.7);for(const [x,y] of [[660,905],[1260,1000],[1515,220]])art('pump-art',x,y,82,78,3.4);art('valve-art',505,585,48,48,3.5);art('valve-art',1040,950,48,48,3.5);art('valve-art',1460,460,48,48,3.5);art('slide-art',1315,175,76,56,2.8);art('bench-art',790,350,118,40,2.8);
+  FLOOR_RECTS.forEach((r,i)=>{g.fillStyle(i%2?0x192326:0x1d292b,1);g.fillRect(r.x,r.y,r.w,r.h);const tile=this.add.tileSprite(r.x,r.y,r.w,r.h,'concrete-floor').setOrigin(0).setDepth(.5).setAlpha(.3);this.mapArt.push(tile);g.lineStyle(1,0x354345,.34);for(let x=r.x+18;x<r.x+r.w;x+=52)g.lineBetween(x,r.y+5,x,r.y+r.h-5);for(let y=r.y+18;y<r.y+r.h;y+=52)g.lineBetween(r.x+5,y,r.x+r.w-5,y);g.fillStyle(0x91a5a0,.55);g.fillPoint(r.x+18,r.y+17,2);g.fillPoint(r.x+r.w-18,r.y+r.h-17,2);});
+  this.drawRoomSigns(g);this.drawProps(g);art('desk-art',205,178,300,92,2.7);for(const [x,y] of [[660,905],[1260,1000],[1515,220]])art('pump-art',x,y,82,78,3.4);art('valve-art',505,585,48,48,3.5);art('valve-art',1040,950,48,48,3.5);art('valve-art',1460,460,48,48,3.5);art('slide-art',1315,175,76,56,2.8);art('bench-art',790,350,118,40,2.8);
   g.lineStyle(3,0x90aaa1,.8);g.strokeRect(1620,1030,135,160);g.lineStyle(2,0x77a8a1,.55);g.lineBetween(1632,1043,1743,1043);g.fillStyle(0x9cd6c1,1);g.fillCircle(1688,1080,7);g.lineStyle(2,0x718984,.6);g.strokeRect(1640,1088,98,70);
   g.fillStyle(0xd5b981,.9);g.fillCircle(230,205,5);g.fillStyle(0x80918e,.9);g.fillCircle(230,205,2);
   this.drawWater();
@@ -81,10 +53,7 @@ export default class GameScene extends Phaser.Scene {
   for(let x=500;x<1100;x+=28){g.lineStyle(2,x%56?0x9d8956:0x36413b,.42);g.lineBetween(x,660,x+14,660)}
  }
  drawProps(g){
-  const cabinet=(x,y,w,h)=>{g.fillStyle(0x303b39,1);g.fillRect(x,y,w,h);g.lineStyle(2,0x75827a,.8);g.strokeRect(x,y,w,h);g.lineStyle(1,0x0b1213,.8);g.lineBetween(x+w/2,y+3,x+w/2,y+h-3);g.fillStyle(0x91a098,.8);g.fillCircle(x+w/2-4,y+h/2,1.5);g.fillCircle(x+w/2+4,y+h/2,1.5)};
-  // Locker banks, peeling reception counter, loungers and filter housings.
-  for(let x=75;x<260;x+=48)cabinet(x,452,41,74);
-  for(let x=75;x<260;x+=48)cabinet(x,632,41,58);
+  // Peeling reception counter, loungers and filter housings. Lockers are layered world objects created separately.
   g.fillStyle(0x3b4541,1);g.fillRoundedRect(55,160,300,34,5);g.lineStyle(2,0x77847a,.8);g.strokeRoundedRect(55,160,300,34,5);g.fillStyle(0x92988b,.5);g.fillRect(62,166,120,4);
   for(const [x,y,rot] of [[550,180,0],[620,520,0],[960,205,1],[960,500,1]]){g.fillStyle(0x485552,1);g.fillRoundedRect(x,y,110,44,5);g.lineStyle(2,0x8b9890,.7);g.strokeRoundedRect(x,y,110,44,5);g.lineStyle(2,0x202b29,1);g.lineBetween(x+12,y+22,x+98,y+22);g.fillStyle(0xabb9ad,.7);g.fillCircle(x+14,y+12,2);}
   for(const [x,y] of [[550,850],[620,1090],[900,850],[1180,880],[1570,900],[1690,1000]]){g.fillStyle(0x424c48,1);g.fillRect(x,y,70,40);g.lineStyle(2,0x99a394,.75);g.strokeRect(x,y,70,40);g.lineStyle(2,0x63716b,.8);g.lineBetween(x+9,y+8,x+61,y+8);g.fillStyle(0xd3a260,.85);g.fillCircle(x+58,y+30,3);}
@@ -97,14 +66,73 @@ export default class GameScene extends Phaser.Scene {
  buildPhysicsMap(){
   this.wallGroup=this.physics.add.staticGroup();this.obstacleGroup=this.physics.add.staticGroup();this.doorGroup=this.physics.add.staticGroup();
   const add=(group,r,label)=>{const shape=this.add.rectangle(r.x+r.w/2,r.y+r.h/2,r.w,r.h,0x66736b,0).setOrigin(.5).setName(label||'collision');this.physics.add.existing(shape,true);group.add(shape);shape.body.debugShowBody=false;return shape};
-  this.boundarySegments=buildBoundarySegments(floors);for(const segment of this.boundarySegments){const r=wallBodyRect(segment,22);add(this.wallGroup,{...r,x:r.x-r.w/2,y:r.y-r.h/2},'wall')}
+  this.roomWallSegments=buildRoomWallSegments(ROOMS,CONNECTORS);this.wallArt=this.add.graphics().setDepth(3);
+  this.wallArt.lineStyle(8,0x586662,.94);for(const segment of this.roomWallSegments){const r=wallBodyRect(segment,22);add(this.wallGroup,{...r,x:r.x-r.w/2,y:r.y-r.h/2},segment.kind);this.wallArt.lineBetween(segment.axis==='h'?segment.start:segment.line,segment.axis==='h'?segment.line:segment.start,segment.axis==='h'?segment.end:segment.line,segment.axis==='h'?segment.line:segment.end)}
+  this.wallArt.lineStyle(2,0xa0a99a,.48);for(const segment of this.roomWallSegments)this.wallArt.lineBetween(segment.axis==='h'?segment.start:segment.line,segment.axis==='h'?segment.line-3:segment.start,segment.axis==='h'?segment.end:segment.line-3,segment.axis==='h'?segment.line-3:segment.end);
   this.obstacleVisual=this.add.graphics().setDepth(2.35);for(const o of obstacles){add(this.obstacleGroup,o,'obstacle');this.obstacleVisual.fillStyle(0x293534,.88);this.obstacleVisual.fillRect(o.x,o.y,o.w,o.h);this.obstacleVisual.lineStyle(2,0x7c887a,.72);this.obstacleVisual.strokeRect(o.x+1,o.y+1,o.w-2,o.h-2);this.obstacleVisual.lineStyle(1,0x11191a,.85);if(o.w>o.h)for(let x=o.x+12;x<o.x+o.w-6;x+=24)this.obstacleVisual.lineBetween(x,o.y+4,x+6,o.y+o.h-4);else for(let y=o.y+12;y<o.y+o.h-6;y+=24)this.obstacleVisual.lineBetween(o.x+4,y,o.x+o.w-4,y+6)}
-  const specs=[{x:441,y:205,w:18,h:120,label:'WEST CONCOURSE',routeAxis:'x',connector:'pool-link',minus:'reception',plus:'pool'},{x:185,y:386,w:105,h:18,label:'LOCKER PASSAGE',routeAxis:'y',connector:'locker-link',minus:'reception',plus:'lockers'},{x:1149,y:225,w:18,h:95,label:'FLUME WALK',routeAxis:'x',connector:'flume-link',minus:'pool',plus:'slides'},{x:300,y:731,w:205,h:18,label:'LOWER PASSAGE',routeAxis:'y',connector:'lower-link',minus:'lockers',plus:'tunnels'},{x:740,y:721,w:120,h:18,label:'DRAIN WALK',routeAxis:'y',connector:'drain-link',minus:'pool',plus:'tunnels'},{x:1350,y:598,w:130,h:18,label:'SERVICE HALL',routeAxis:'y',connector:'slide-link',minus:'slides',plus:'pump'},{x:1051,y:890,w:18,h:120,label:'PIPE LINK',routeAxis:'x',connector:'pipe-link',minus:'tunnels',plus:'pump'}];
-  this.doors=specs.map((spec,i)=>{const obj=add(this.doorGroup,spec,'door');const door={...spec,x:spec.x+spec.w/2,y:spec.y+spec.h/2,body:obj.body,open:true,index:i,visual:this.add.graphics().setDepth(6)};setDoorState(door,true);this.drawDoor(door);return door});
+  this.doors=CONNECTORS.map((c,index)=>{const spec={...c.door,label:c.label,routeAxis:c.axis,connector:c.id,minus:c.from,plus:c.to},obj=add(this.doorGroup,spec,'door');const door={...spec,x:spec.x+spec.w/2,y:spec.y+spec.h/2,body:obj.body,open:true,index,visual:this.add.graphics().setDepth(6)};setDoorState(door,true);this.drawDoor(door);return door});
+  this.navigationG=this.add.graphics().setDepth(18).setVisible(false);this.navigationDebug=false;
   this.physics.world.drawDebug=false;this.physics.world.debugGraphic.clear();
  }
+ createLockerRoom(){
+  this.lockerUnits=[];this.lockerBodies=[];this.lockerHighlight=this.add.graphics().setDepth(17);
+  for(const bank of LOCKER_BANKS){
+   const footprint=lockerBankFootprint(bank),body=this.add.rectangle(footprint.x+footprint.w/2,footprint.y+footprint.h/2,footprint.w,footprint.h,0x66736b,0).setOrigin(.5).setName(`locker-bank:${bank.id}`);this.physics.add.existing(body,true);body.body.debugShowBody=false;this.obstacleGroup.add(body);this.lockerBodies.push(body);
+   for(let i=0;i<bank.count;i++){
+    const pos=lockerCellPosition(bank,i),id=`${bank.id}-${i+1}`,depth=this.lockerDepth(pos.y),orientation=bank.orientation;
+    const shadow=this.add.image(pos.x+4,pos.y+5,'locker-shadow').setDisplaySize(LOCKER_UNIT.visualWidth+8,LOCKER_UNIT.visualHeight+5).setOrigin(.5).setRotation(orientation).setDepth(depth-.025);
+    const carcass=this.add.image(pos.x,pos.y,'locker-carcass').setDisplaySize(LOCKER_UNIT.visualWidth,LOCKER_UNIT.visualHeight).setOrigin(.5).setRotation(orientation).setDepth(depth);
+    const interior=this.add.image(pos.x,pos.y+2,'locker-interior').setDisplaySize(42,44).setOrigin(.5).setRotation(orientation).setDepth(depth+.001).setVisible(false);
+    const localX=-LOCKER_UNIT.doorWidth/2,localY=1,pivot={x:pos.x+localX*Math.cos(orientation)-localY*Math.sin(orientation),y:pos.y+localX*Math.sin(orientation)+localY*Math.cos(orientation)};
+    const doorSprite=this.add.image(pivot.x,pivot.y,'locker-door').setDisplaySize(LOCKER_UNIT.doorWidth,LOCKER_UNIT.doorHeight).setOrigin(.08,.5).setRotation(orientation).setDepth(depth+.003);
+    const locker={id,bank:bank.id,index:i,x:pos.x,y:pos.y,orientation,footprint,hideable:bank.hideable===i,shadow,carcass,interior,doorSprite,state:'CLOSED',progress:0,target:0,rattle:0,nextRattle:0,front:{x:-Math.sin(orientation),y:Math.cos(orientation)}};
+    this.lockerUnits.push(locker);
+   }
+  }
+ }
+ lockerDepth(y){return 10+y*.01}
+ lockerAtPlayer(radius=60){if(!this.player)return null;return this.lockerUnits.map(l=>({locker:l,d:Math.hypot(this.player.x-l.x,this.player.y-(l.y+2))})).filter(o=>o.d<radius).sort((a,b)=>a.d-b.d)[0]?.locker||null}
+ setLockerDoor(locker,open){locker.target=open?1:0;locker.state=open?'OPENING':'CLOSING';locker.interior.setVisible(open||locker.progress>.05);sound.metalDoor();}
+ updateLockerFocus(){
+  if(!this.lockerHighlight)return;const locker=this.lockerAtPlayer(62);this.focusedLocker=locker;const g=this.lockerHighlight;g.clear();if(!locker)return;
+  const pulse=.38+.18*Math.sin(this.elapsed*5);g.lineStyle(2,0xd8c28a,pulse);g.strokeRoundedRect(locker.x-27,locker.y-27,54,54,4);g.fillStyle(0xd8c28a,.045);g.fillRoundedRect(locker.x-27,locker.y-27,54,54,4);
+ }
+ updateLockerAnimations(dt){
+  if(!this.lockerUnits)return;const p=this.player,c=this.creature;
+  for(const l of this.lockerUnits){
+   if(l.state==='OPEN'&&!p.hiddenLockerId&&Math.hypot(p.x-l.x,p.y-l.y)>82)this.setLockerDoor(l,false);
+   if(c?.state==='CHASING'&&Math.hypot(c.x-l.x,c.y-l.y)<155&&this.elapsed>l.nextRattle){l.rattle=.34;l.nextRattle=this.elapsed+1.35;sound.tone(83,.11,'triangle',.025,-24)}
+   if(l.state==='OPENING'||l.state==='CLOSING'){l.progress=Phaser.Math.Clamp(l.progress+(l.target?1:-1)*dt/.32,0,1);if(l.progress===l.target)l.state=l.target?'OPEN':'CLOSED'}
+   l.rattle=Math.max(0,l.rattle-dt);const smooth=l.progress*l.progress*(3-2*l.progress),openAngle=l.orientation+Math.PI/2;
+   const localX=-LOCKER_UNIT.doorWidth/2,localY=1,pivot={x:l.x+localX*Math.cos(l.orientation)-localY*Math.sin(l.orientation),y:l.y+localX*Math.sin(l.orientation)+localY*Math.cos(l.orientation)};
+   l.doorSprite.setPosition(pivot.x,pivot.y).setRotation(l.orientation+(openAngle-l.orientation)*smooth+Math.sin(this.elapsed*68)*l.rattle*.10);l.interior.setVisible(l.progress>.06||Boolean(p.hiddenLockerId===l.id));
+   const layer=this.lockerDepth(l.y);l.shadow.setDepth(layer-.025);l.carcass.setDepth(layer);l.interior.setDepth(layer+.001);l.doorSprite.setDepth(layer+.003);
+  }
+  this.updateLockerFocus();
+ }
+ interactLocker(locker){
+  if(locker.state==='OPEN'){
+   if(locker.hideable){const p=this.player;p.hiddenLockerId=locker.id;p.setScale(.34);p.setHidden(true);p.body.enable=false;p.setPosition(locker.x,locker.y+3);p.body.reset(locker.x,locker.y+3);p.setAlpha(.68);toast('HIDDEN IN LOCKER · E TO LEAVE');sound.tone(115,.12,'sine',.04);return}
+   this.setLockerDoor(locker,false);toast('LOCKER CLOSED');return;
+  }
+  if(locker.state==='CLOSED'||locker.state==='CLOSING'){this.setLockerDoor(locker,true);toast('METAL LOCKER CREAKS OPEN');}
+ }
+ leaveLocker(){
+  const p=this.player,locker=this.lockerUnits.find(l=>l.id===p.hiddenLockerId);if(!locker)return;
+  const x=locker.x+locker.front.x*48,y=locker.y+locker.front.y*48;p.hiddenLockerId=null;p.setScale(.58);p.body.setSize(52,40);p.setHidden(false);p.body.enable=true;p.setPosition(x,y);p.body.reset(x,y);this.setLockerDoor(locker,false);toast('YOU SLIP BACK INTO THE WATER');
+ }
+ drawNavigationOverlay(){
+  const g=this.navigationG;if(!g)return;g.clear();
+  g.fillStyle(0x42e38a,.09);for(const r of FLOOR_RECTS)g.fillRect(r.x,r.y,r.w,r.h);
+  g.fillStyle(0x42e38a,.13);for(const r of ROOMS)g.fillRect(r.x,r.y,r.w,r.h);
+  g.fillStyle(0x41b7ff,.2);g.lineStyle(2,0x41b7ff,.95);for(const c of CONNECTORS){g.fillRect(c.x,c.y,c.w,c.h);g.strokeRect(c.x,c.y,c.w,c.h)}
+  g.fillStyle(0xff4c55,.5);for(const o of this.wallGroup.children.entries)g.fillRect(o.body.x,o.body.y,o.body.width,o.body.height);
+  g.fillStyle(0xff9a3d,.48);for(const o of this.obstacleGroup.children.entries)g.fillRect(o.body.x,o.body.y,o.body.width,o.body.height);
+  g.fillStyle(0xff4c55,.6);for(const d of this.doors)if(!d.open)g.fillRect(d.body.x,d.body.y,d.body.width,d.body.height);
+  g.lineStyle(2,0xd8f4e7,.85);for(const c of CONNECTORS)g.strokeRect(c.x+3,c.y+3,c.w-6,c.h-6);
+ }
  resetRun(nightmare){
-  this.itemsG?.destroy();this.player?.destroy();this.creature?.destroy();this.nightmare=nightmare;this.mode='menu';const profiles=[{pool:'DEEP',slides:'SHALLOW',tunnels:'SHALLOW'},{pool:'SHALLOW',slides:'DEEP',tunnels:'SHALLOW'},{pool:'DEEP',slides:'SHALLOW',tunnels:'DEEP'},{pool:'SHALLOW',slides:'SHALLOW',tunnels:'DEEP'}];const profile=profiles[Math.floor(Math.random()*profiles.length)];for(const z of zones){if(z.id==='pool')z.state=profile.pool;else if(z.id==='slides')z.state=profile.slides;else if(z.id==='tunnels')z.state=profile.tunnels;else if(z.id==='pump')z.state='DRY';else if(z.id==='pool-link')z.state=profile.pool==='DEEP'?'SHALLOW':profile.pool;else if(z.id==='flume-link')z.state=profile.slides;else if(z.id==='drain-link'||z.id==='pipe-link')z.state=profile.tunnels==='DEEP'?'SHALLOW':profile.tunnels;}this.player=new Player(this,230,205);this.player.battery=100;this.player.flash=true;this.player.decoys=2;this.player.hits=0;this.creature=this.physics.add.sprite(820,360,'undertow-sheet',1).setDepth(11).setScale(.72).setAlpha(.96);this.creature.setSize(102,46);this.creature.setOffset(13,20);this.creature.setCollideWorldBounds(true);this.creature.setMaxVelocity(240,240);this.creature.setDrag(0,0);this.creature.body.pushable=false;this.creature.state='PATROLLING';this.creature.target=null;this.creature.lastSeen=null;this.creature.timer=0;this.creature.patrol=0;this.creature.phase=Math.random()*6;this.creature.body.debugShowBody=false;this.creature.play('undertow-swim');this.actorColliders?.forEach(c=>c.destroy());this.actorColliders=[this.physics.add.collider(this.player,this.wallGroup),this.physics.add.collider(this.player,this.obstacleGroup),this.physics.add.collider(this.player,this.doorGroup),this.physics.add.collider(this.creature,this.wallGroup),this.physics.add.collider(this.creature,this.obstacleGroup),this.physics.add.collider(this.creature,this.doorGroup)];this.doors?.forEach(d=>{setDoorState(d,true);this.drawDoor(d)});this.startedAt=0;this.elapsed=0;this.repairs=[false,false,false];this.parts=[false,false,false];this.secretsFound=[false,false,false];this.valveCount=0;this.decoys=[];this.noise={x:0,y:0,power:0};this.lastStep=0;this.lastCue=0;this.nextDrip=4+Math.random()*5;this.waveOffset=0;this.cameras.main.startFollow(this.player,true,.08,.08);this.paintMap();this.populateItems();this.drawActors(0);renderHud({playing:false});this.lastHud='';
+  this.itemsG?.destroy();this.player?.destroy();this.creature?.destroy();this.nightmare=nightmare;this.mode='menu';const profiles=[{pool:'DEEP',slides:'SHALLOW',tunnels:'SHALLOW'},{pool:'SHALLOW',slides:'DEEP',tunnels:'SHALLOW'},{pool:'DEEP',slides:'SHALLOW',tunnels:'DEEP'},{pool:'SHALLOW',slides:'SHALLOW',tunnels:'DEEP'}];const profile=profiles[Math.floor(Math.random()*profiles.length)];for(const z of zones){if(z.id==='pool')z.state=profile.pool;else if(z.id==='slides')z.state=profile.slides;else if(z.id==='tunnels')z.state=profile.tunnels;else if(z.id==='pump')z.state='DRY';else if(z.id==='pool-link')z.state=profile.pool==='DEEP'?'SHALLOW':profile.pool;else if(z.id==='flume-link')z.state=profile.slides;else if(z.id==='drain-link'||z.id==='pipe-link')z.state=profile.tunnels==='DEEP'?'SHALLOW':profile.tunnels;}this.lockerUnits?.forEach(l=>{l.progress=0;l.target=0;l.state='CLOSED';l.interior.setVisible(false);l.doorSprite.setRotation(l.orientation)});this.player=new Player(this,230,205);this.player.hiddenLockerId=null;this.player.battery=100;this.player.flash=true;this.player.decoys=2;this.player.hits=0;this.creature=this.physics.add.sprite(820,360,'undertow-sheet',1).setDepth(11).setScale(.72).setAlpha(.96);this.creature.setSize(102,46);this.creature.setOffset(13,20);this.creature.setCollideWorldBounds(true);this.creature.setMaxVelocity(240,240);this.creature.setDrag(0,0);this.creature.body.pushable=false;this.creature.state='PATROLLING';this.creature.target=null;this.creature.lastSeen=null;this.creature.timer=0;this.creature.patrol=0;this.creature.phase=Math.random()*6;this.creature.body.debugShowBody=false;this.creature.play('undertow-swim');this.actorColliders?.forEach(c=>c.destroy());this.actorColliders=[this.physics.add.collider(this.player,this.wallGroup),this.physics.add.collider(this.player,this.obstacleGroup),this.physics.add.collider(this.player,this.doorGroup),this.physics.add.collider(this.creature,this.wallGroup),this.physics.add.collider(this.creature,this.obstacleGroup),this.physics.add.collider(this.creature,this.doorGroup)];this.doors?.forEach(d=>{setDoorState(d,true);this.drawDoor(d)});this.startedAt=0;this.elapsed=0;this.repairs=[false,false,false];this.parts=[false,false,false];this.secretsFound=[false,false,false];this.valveCount=0;this.decoys=[];this.noise={x:0,y:0,power:0};this.lastStep=0;this.lastCue=0;this.nextDrip=4+Math.random()*5;this.waveOffset=0;this.cameras.main.startFollow(this.player,true,.08,.08);this.paintMap();this.populateItems();this.drawActors(0);renderHud({playing:false});this.lastHud='';
  }
  populateItems(){
   const componentSpots=shuffled([{x:360,y:285},{x:340,y:570},{x:560,y:360},{x:990,y:340},{x:1340,y:340},{x:620,y:820},{x:950,y:1120},{x:1410,y:1060},{x:1700,y:390},{x:490,y:550}]);this.components=componentSpots.slice(0,3).map((p,i)=>({...p,id:i,got:false}));
@@ -119,20 +147,20 @@ export default class GameScene extends Phaser.Scene {
  update(_,delta){
   const dt=Math.min(.04,delta/1000);this.waveOffset=(this.waveOffset+dt*8)%80;this.waterRedraw=(this.waterRedraw||0)+dt;
   if(this.mode!=='playing'){if(this.mode==='menu'){this.creature.phase+=dt*.5;this.drawActors(dt)}if(this.waterRedraw>.15){this.waterRedraw=0;this.waterG.clear();this.drawWater()}return;}
-  this.elapsed+=dt;if(this.elapsed>=this.nextDrip){this.nextDrip=this.elapsed+6+Math.random()*6;sound.drip()}
+  this.elapsed+=dt;this.updateLockerAnimations(dt);if(this.elapsed>=this.nextDrip){this.nextDrip=this.elapsed+6+Math.random()*6;sound.drip()}
   const p=this.player,c=this.creature,k=this.keys;
   const dx=(k.D.isDown||k.RIGHT.isDown?1:0)-(k.A.isDown||k.LEFT.isDown?1:0)+this.mobile.x;
   const dy=(k.S.isDown||k.DOWN.isDown?1:0)-(k.W.isDown||k.UP.isDown?1:0)+this.mobile.y;
   const depth=this.wetDepth(p.x,p.y),movement=p.updateMovement({x:dx,y:dy,sprint:k.SHIFT.isDown||this.mobile.sprint},depth,dt);if(movement.dx||movement.dy)this.lastFacing={x:movement.dx,y:movement.dy};
   if(movement.moving&&this.elapsed-this.lastStep>(depth==='DEEP'?.27:.33)){this.lastStep=this.elapsed;const loud=movement.running?.82:depth==='DEEP'?.72:depth==='SHALLOW'?.42:.12;if(loud>.3)this.noiseAt(p.x,p.y,loud);sound.step(depth!=='DRY',depth==='DEEP')}
   if(k.E.isDown||this.mobile.interact){if(!this.interactHeld){this.interactHeld=true;this.interact()} } else this.interactHeld=false;
-  if(Phaser.Input.Keyboard.JustDown(k.F))this.toggleFlash();if(Phaser.Input.Keyboard.JustDown(k.Q))this.throwDecoy();if(Phaser.Input.Keyboard.JustDown(k.F3)){this.physics.world.drawDebug=!this.physics.world.drawDebug;this.physics.world.debugGraphic.setVisible(this.physics.world.drawDebug);this.player.body.debugShowBody=this.physics.world.drawDebug;this.creature.body.debugShowBody=this.physics.world.drawDebug;this.wallGroup.children.iterate(o=>o.body.debugShowBody=this.physics.world.drawDebug);this.obstacleGroup.children.iterate(o=>o.body.debugShowBody=this.physics.world.drawDebug);this.doorGroup.children.iterate(o=>o.body.debugShowBody=this.physics.world.drawDebug);toast(`COLLISION DEBUG ${this.physics.world.drawDebug?'ON':'OFF'}`)}if(Phaser.Input.Keyboard.JustDown(k.ESC))this.pause();
+  if(Phaser.Input.Keyboard.JustDown(k.F))this.toggleFlash();if(Phaser.Input.Keyboard.JustDown(k.Q))this.throwDecoy();if(Phaser.Input.Keyboard.JustDown(k.F3)){this.navigationDebug=!this.navigationDebug;this.physics.world.drawDebug=this.navigationDebug;this.physics.world.debugGraphic.setVisible(this.navigationDebug);this.player.body.debugShowBody=this.navigationDebug;this.creature.body.debugShowBody=this.navigationDebug;this.wallGroup.children.iterate(o=>o.body.debugShowBody=this.navigationDebug);this.obstacleGroup.children.iterate(o=>o.body.debugShowBody=this.navigationDebug);this.doorGroup.children.iterate(o=>o.body.debugShowBody=this.navigationDebug);this.navigationG.setVisible(this.navigationDebug);if(this.navigationDebug)this.drawNavigationOverlay();toast(`NAVIGATION DEBUG ${this.navigationDebug?'ON':'OFF'} · GREEN WALK · RED WALL · BLUE DOOR · ORANGE OBSTACLE`)}if(Phaser.Input.Keyboard.JustDown(k.ESC))this.pause();
   if(p.battery>0&&p.flash)p.battery=Math.max(0,p.battery-dt*(this.nightmare?1.0:.7));else p.battery=Math.min(100,p.battery+dt*.32);
   this.updateCreature(dt);this.drawActors(dt);if(this.waterRedraw>.15){this.waterRedraw=0;this.waterG.clear();this.drawWater()}this.updateHud();
  }
  toggleFlash(){if(!this.player||this.mode!=='playing')return;this.player.flash=!this.player.flash;sound.tone(this.player.flash?450:240,.08,'triangle',.05);toast(this.player.flash?'BEAM CUTS THE DARK':'FLASHLIGHT OFF')}
- interact(){const p=this.player;if(p.hidden){p.setHidden(false);toast('YOU SLIP BACK INTO THE WATER');sound.tone(250,.08);return}
-  const near=(x,y,r=52)=>Math.hypot(p.x-x,p.y-y)<r;
+ interact(){const p=this.player;if(p.hidden){if(p.hiddenLockerId){this.leaveLocker();return}p.setHidden(false);toast('YOU SLIP BACK INTO THE WATER');sound.tone(250,.08);return}
+  const near=(x,y,r=52)=>Math.hypot(p.x-x,p.y-y)<r;const locker=this.lockerAtPlayer(62);if(locker){this.interactLocker(locker);return}
   const door=this.doors?.find(d=>near(d.x,d.y,54));if(door){setDoorState(door,!door.open);this.drawDoor(door);sound.tone(door.open?420:170,.12,'triangle',.05);toast(`${door.label} ${door.open?'OPEN':'CLOSED'}`);return}
   const part=this.components.find(c=>!c.got&&near(c.x,c.y,42));if(part){part.got=true;this.parts[part.id]=true;this.drawItems();sound.ping();toast(`${componentNames[part.id].toUpperCase()} RECOVERED`);return}
   const secret=this.secrets.find(c=>!c.got&&near(c.x,c.y,42));if(secret){secret.got=true;this.secretsFound[secret.id]=true;this.drawItems();sound.ping();toast(`NIGHT LOG ${secret.id+1}/3 — ${['“The deep end moved when the room was empty.”','“No pipe on the plan leads beneath the pool.”','“At closing, something knocks from the drain.”'][secret.id]}`);return}
@@ -167,7 +195,7 @@ export default class GameScene extends Phaser.Scene {
   if(!previous.has(goal.id))return {x:start.x+start.w/2,y:start.y+start.h/2};
   let hop=goal.id;while(previous.get(hop)?.from!==start.id&&previous.get(hop)?.from!=null)hop=previous.get(hop).from;const first=previous.get(hop);if(first?.edge){const door=this.doors.find(d=>d.label===first.edge.door);return {x:door.x,y:door.y}}return target;
  }
- drawActors(dt){const g=this.entityG,p=this.player,c=this.creature;g.clear();
+ drawActors(dt){const g=this.entityG,p=this.player,c=this.creature;g.clear();p.setDepth(p.hiddenLockerId?this.lockerDepth(this.lockerUnits.find(l=>l.id===p.hiddenLockerId)?.y||p.y)+.002:10+p.y*.01);if(p.hiddenLockerId)p.setAlpha(.62);c.setDepth(10+c.y*.01);
   // Splash rings left by player movement, with a soft pulse on the threat's last wake.
   if(this.noise.power>.1){const r=18+(1-this.noise.power)*30;g.lineStyle(1,0x8be1d0,.25*this.noise.power);g.strokeCircle(this.noise.x,this.noise.y,r);g.strokeCircle(this.noise.x,this.noise.y,r+12)}
   this.decoys.forEach(d=>{g.lineStyle(1,0x83d0c9,.35);g.strokeCircle(d.x,d.y,8+Math.sin(this.elapsed*4)*3);g.fillStyle(0xb2ca98,1);g.fillCircle(d.x,d.y,4)});
@@ -175,7 +203,7 @@ export default class GameScene extends Phaser.Scene {
   if(!p.hidden&&p.flash&&p.battery>0){const dir=this.lastFacing||{x:1,y:0};g.fillStyle(0xd8e1ba,.035);g.fillTriangle(p.x+dir.x*10-dir.y*12,p.y+dir.y*10+dir.x*12,p.x+dir.x*230-dir.y*78,p.y+dir.y*230+dir.x*78,p.x+dir.x*230+dir.y*78,p.y+dir.y*230-dir.x*78);g.lineStyle(1,0xc9e1bb,.08);g.lineBetween(p.x,p.y-24,p.x+dir.x*210,p.y+dir.y*210)}
   if(c.state==='CHASING'){g.lineStyle(2,0xc17066,.32);g.strokeCircle(c.x,c.y,30);g.strokeCircle(c.x,c.y,39)}
  }
- interactionPrompt(){const p=this.player,near=(o,r=48)=>Math.hypot(p.x-o.x,p.y-o.y)<r;if(p.hidden)return 'E · LEAVE HIDING PLACE';const door=this.doors?.find(d=>Math.hypot(p.x-d.x,p.y-d.y)<54);if(door)return `E · ${door.open?'CLOSE':'OPEN'} ${door.label}`;if(this.components?.some(c=>!c.got&&near(c,45)))return 'E · TAKE THE RECOVERED COMPONENT';if(this.secrets?.some(c=>!c.got&&near(c,45)))return 'E · READ NIGHT LOG';const i=stations.findIndex((s,n)=>!this.repairs[n]&&near(s,68));if(i>=0)return this.parts[i]?`E · REPAIR PUMP ${i+1}`:`PUMP ${i+1} · FIND THE ${componentNames[i].toUpperCase()}`;const v=valvePoints.find(o=>near(o,62));if(v)return `E · TURN ${v.label} · CYCLE WATER LEVEL`;const h=hideSpots.find(o=>near(o,52));if(h)return 'E · HIDE HERE';if(near({x:1688,y:1120},78))return this.repairs.every(Boolean)?'E · OPEN EMERGENCY EXIT':'EXIT LOCKED · RESTORE ALL 3 PUMPS';return this.elapsed<28?'WASD MOVE · E INTERACT · F FLASHLIGHT · Q DISTRACT':''}
+ interactionPrompt(){const p=this.player,near=(o,r=48)=>Math.hypot(p.x-o.x,p.y-o.y)<r;if(p.hidden)return 'E · LEAVE HIDING PLACE';const door=this.doors?.find(d=>Math.hypot(p.x-d.x,p.y-d.y)<54);if(door)return `E · ${door.open?'CLOSE':'OPEN'} ${door.label}`;const locker=this.lockerAtPlayer(62);if(locker)return `E · ${locker.state==='OPEN'?(locker.hideable?'HIDE INSIDE':'CLOSE LOCKER'):'OPEN LOCKER'}${locker.hideable?' · SAFE':''}`;if(this.components?.some(c=>!c.got&&near(c,45)))return 'E · TAKE THE RECOVERED COMPONENT';if(this.secrets?.some(c=>!c.got&&near(c,45)))return 'E · READ NIGHT LOG';const i=stations.findIndex((s,n)=>!this.repairs[n]&&near(s,68));if(i>=0)return this.parts[i]?`E · REPAIR PUMP ${i+1}`:`PUMP ${i+1} · FIND THE ${componentNames[i].toUpperCase()}`;const v=valvePoints.find(o=>near(o,62));if(v)return `E · TURN ${v.label} · CYCLE WATER LEVEL`;const h=hideSpots.find(o=>near(o,52));if(h)return 'E · HIDE HERE';if(near({x:1688,y:1120},78))return this.repairs.every(Boolean)?'E · OPEN EMERGENCY EXIT':'EXIT LOCKED · RESTORE ALL 3 PUMPS';return this.elapsed<28?'WASD MOVE · E INTERACT · F FLASHLIGHT · Q DISTRACT':''}
  updateHud(){const z=this.zoneAt(this.player.x,this.player.y);const done=this.repairs.filter(Boolean).length;let objective=done<3?(!this.parts[done]?`Find the ${componentNames[done].toLowerCase()}`:`Repair pump station ${done+1}`):'Reach the emergency exit · E';if(done>=3&&this.secretsFound.every(Boolean))objective='Reach the emergency exit · all night logs found';let threat=this.creature.state==='CHASING'?'MOVEMENT CLOSE — FIND DRY GROUND':this.creature.state==='INVESTIGATING'?'A DISTURBANCE IS BEING CHECKED':this.creature.state==='SEARCHING'?'IT IS SEARCHING THE LAST RIPPLE':this.creature.state==='RETREATING'?'THE WATER HAS GONE QUIET':'LISTEN — SOMETHING IS MOVING';const state={playing:true,zone:z?.name||'Service corridor',objective,water:z?.state||'DRY',repairs:this.repairs,battery:Math.ceil(this.player.battery),decoys:this.player.decoys,threat,hidden:this.player.hidden,hint:this.interactionPrompt()};renderHud(state)}
  pause(){if(this.mode!=='playing')return;this.mode='paused';this.physics.world.pause();sound.suspend();showPause(()=>{dismissOverlay();this.mode='playing';this.physics.world.resume();sound.resume();gameplay(true)},  ()=>this.begin(this.nightmare),()=>{this.resetRun(false);this.cameras.main.startFollow(this.player,true,.08,.08);this.onMenu?.()})}
  begin(nightmare=false){dismissOverlay();this.resetRun(nightmare);this.physics.world.resume();this.mode='playing';this.startedAt=Date.now();gameplay(true);sound.start();sound.resume();this.updateHud();toast(nightmare?'NIGHTMARE SHIFT — LESS LIGHT, CLOSER WATER':'2:13 AM · POWER FAILURE');sound.electrical();}
